@@ -1,0 +1,62 @@
+# Render Blueprint — quick single-service deploy.
+#
+#   1. Push this repository to GitHub.
+#   2. Render Dashboard → New → Blueprint → select the repository.
+#   3. Render creates one Docker web service (name: pdf-master-api) from
+#      backend/Dockerfile. It runs the API and the in-process background worker
+#      (`WORKER_MODE=thread`) with SQLite + local storage, so no database,
+#      Redis or S3 account is required to get online.
+#   4. When it goes live, copy its URL (https://<name>.onrender.com) and put it
+#      in `frontend/vercel.json` → rewrites[0].destination.
+#
+# Notes:
+#   - The free plan is fine for testing (512 MB RAM, spins down when idle, so
+#     the first request after a pause can take ~30–60 s). Use the Starter plan
+#     or higher for reliable conversion of large documents.
+#   - Without a persistent disk, SQLite (accounts + history) resets whenever the
+#     service restarts or redeploys. Converted files are temporary anyway (they
+#     expire after FILE_TTL_MINUTES).
+#   - For persistent accounts, add a Render PostgreSQL database and set
+#     DATABASE_URL to its connection string (the app automatically uses psycopg 3
+#     for postgres:// and postgresql:// URLs).
+#   - For the full production stack (PostgreSQL + Redis + Celery worker + S3),
+#     see render.production.yaml and the README.
+services:
+  - type: web
+    name: pdf-master-api
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: AUTO_CREATE_TABLES
+        value: "true"
+      - key: WORKER_MODE
+        value: thread
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: STORAGE_BACKEND
+        value: local
+      # Only used for links in emails (password reset / verification). Change to
+      # your real frontend URL once Vercel gives you one.
+      - key: FRONTEND_URL
+        value: https://pdf-converter.vercel.app
+      # Only needed if the frontend calls the API directly (VITE_API_URL) instead
+      # of through the Vercel /api rewrite. Comma-separate multiple origins.
+      - key: CORS_ORIGINS
+        value: https://pdf-converter.vercel.app
+      # Optional: persistent database. Create a Render PostgreSQL instance named
+      # pdf-master-db and uncomment these lines (remove the SQLite default).
+      # - key: DATABASE_URL
+      #   fromDatabase:
+      #     name: pdf-master-db
+      #     property: connectionString

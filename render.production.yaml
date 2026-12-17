@@ -1,0 +1,132 @@
+# Render Blueprint — full production stack (optional).
+#
+# Provisions: API web service + Celery worker + PostgreSQL 16 + Redis, all built
+# from backend/Dockerfile (which installs LibreOffice and Tesseract OCR).
+#
+# To use this blueprint instead of the simple single-service render.yaml:
+#   - In Render: New → Blueprint → select the repository, then point the blueprint
+#     path at `render.production.yaml` (or copy its contents into `render.yaml`).
+#   - Fill in the values marked `sync: false` (frontend URL, S3 bucket/keys, optional SMTP/Stripe).
+#   - In Vercel, set `frontend/vercel.json` → rewrites[0].destination to this API's URL.
+#
+# The web and worker services share S3-compatible object storage (AWS S3, Cloudflare R2,
+# Backblaze B2, MinIO) because local disk is not shared between them.
+services:
+  - type: web
+    name: pdf-master-api
+    runtime: docker
+    plan: starter
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pdf-master-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: pdf-master-redis
+          property: connectionString
+      - key: WORKER_MODE
+        value: celery
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      # Optional integrations
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_PRO_MONTHLY
+        sync: false
+
+  - type: worker
+    name: pdf-master-worker
+    runtime: docker
+    plan: starter
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerCommand: celery -A app.workers.celery_app.celery_app worker --loglevel=info --concurrency=2
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        fromService:
+          type: web
+          name: pdf-master-api
+          envVarKey: SECRET_KEY
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pdf-master-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: pdf-master-redis
+          property: connectionString
+      - key: WORKER_MODE
+        value: celery
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: redis
+    name: pdf-master-redis
+    plan: starter
+    region: oregon
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+
+databases:
+  - name: pdf-master-db
+    plan: basic-256mb
+    region: oregon
+    postgresMajorVersion: "16"

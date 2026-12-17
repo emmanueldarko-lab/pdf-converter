@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PDF Master">
+  <rect width="64" height="64" rx="14" fill="#2563eb"/>
+  <path d="M21 12h15.5L47 22.5V50a4 4 0 0 1-4 4H21a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4Z" fill="#ffffff"/>
+  <path d="M36.5 12v7.5a3 3 0 0 0 3 3H47" fill="#bfdbfe"/>
+  <path d="m25 36.5 5 5 9.5-10" fill="none" stroke="#2563eb" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

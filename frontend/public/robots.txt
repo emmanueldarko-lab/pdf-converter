@@ -1,0 +1,12 @@
+# robots.txt for PDF Master
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://pdfmaster.app/sitemap.xml
